@@ -1,0 +1,22 @@
+# Node modules
+node_modules/
+
+# Local env
+.env
+.env.*
+
+# Prisma local DB
+prisma/dev.db
+dev.db
+*.db
+
+# Uploads
+uploads/
+
+# Logs
+logs
+*.log
+
+# IDE
+.vscode/
+.idea/

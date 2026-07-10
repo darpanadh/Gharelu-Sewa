@@ -1,0 +1,204 @@
+datasource db {
+  provider = "sqlite"
+  url      = "file:./dev.db"
+}
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+model User {
+  id           String        @id @default(uuid())
+  name         String
+  email        String        @unique
+  passwordHash String        @map("password_hash")
+  role         String        // "CUSTOMER", "PROFESSIONAL", "ADMIN"
+  phone        String
+  isActive     Boolean       @default(true) @map("is_active")
+  createdAt    DateTime      @default(now()) @map("created_at")
+  updatedAt    DateTime      @updatedAt @map("updated_at")
+  
+  // Relations
+  professional  Professional?
+  bookings      Booking[]     @relation("CustomerBookings")
+  reviews       Review[]
+  notifications Notification[]
+
+  @@map("users")
+}
+
+model Professional {
+  id                 String             @id @default(uuid())
+  userId             String             @unique @map("user_id")
+  bio                String?
+  hourlyRate         Float              @map("hourly_rate")
+  verificationStatus String             @default("PENDING") @map("verification_status") // "PENDING", "APPROVED", "REJECTED"
+  avgRating          Float              @default(0.0) @map("avg_rating")
+  createdAt          DateTime           @default(now()) @map("created_at")
+  updatedAt          DateTime           @updatedAt @map("updated_at")
+
+  // Relations
+  user         User                   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  documents    ProfessionalDocument[]
+  categories   ProfessionalCategory[]
+  wards        ProfessionalWard[]
+  bookings     Booking[]
+  reviews      Review[]
+
+  @@index([verificationStatus])
+  @@map("professionals")
+}
+
+model ProfessionalDocument {
+  id             String       @id @default(uuid())
+  professionalId String       @map("professional_id")
+  docType        String       @map("doc_type") // e.g., "CITIZENSHIP", "LICENSE", "CERTIFICATE"
+  fileUrl        String       @map("file_url")
+  verifiedAt     DateTime?    @map("verified_at")
+  createdAt      DateTime     @default(now()) @map("created_at")
+
+  // Relations
+  professional Professional @relation(fields: [professionalId], references: [id], onDelete: Cascade)
+
+  @@map("professional_documents")
+}
+
+model Category {
+  id          String   @id @default(uuid())
+  name        String   @unique
+  description String?
+  iconUrl     String?  @map("icon_url")
+  createdAt   DateTime @default(now()) @map("created_at")
+
+  // Relations
+  professionals ProfessionalCategory[]
+  bookings      Booking[]
+
+  @@map("categories")
+}
+
+model ProfessionalCategory {
+  professionalId String @map("professional_id")
+  categoryId     String @map("category_id")
+
+  // Relations
+  professional Professional @relation(fields: [professionalId], references: [id], onDelete: Cascade)
+  category     Category     @relation(fields: [categoryId], references: [id], onDelete: Cascade)
+
+  @@id([professionalId, categoryId])
+  @@map("professional_categories")
+}
+
+model Ward {
+  id           String @id @default(uuid())
+  municipality String
+  wardNumber   Int    @map("ward_number")
+  wardName     String @map("ward_name")
+
+  // Relations
+  professionals ProfessionalWard[]
+  bookings      Booking[]
+
+  @@unique([municipality, wardNumber])
+  @@map("wards")
+}
+
+model ProfessionalWard {
+  professionalId String @map("professional_id")
+  wardId         String @map("ward_id")
+
+  // Relations
+  professional Professional @relation(fields: [professionalId], references: [id], onDelete: Cascade)
+  ward         Ward         @relation(fields: [wardId], references: [id], onDelete: Cascade)
+
+  @@id([professionalId, wardId])
+  @@map("professional_wards")
+}
+
+model Booking {
+  id             String        @id @default(uuid())
+  customerId     String        @map("customer_id")
+  professionalId String?       @map("professional_id")
+  categoryId     String        @map("category_id")
+  wardId         String        @map("ward_id")
+  status         String        @default("REQUESTED") // "REQUESTED", "PROFESSIONAL_ASSIGNED", "ACCEPTED", "DECLINED", "RE_MATCHING", "CANCELLED", "IN_PROGRESS", "COMPLETED", "PAID", "CLOSED"
+  scheduledTime  DateTime      @map("scheduled_time")
+  address        String
+  description    String
+  price          Float
+  createdAt      DateTime      @default(now()) @map("created_at")
+  updatedAt      DateTime      @updatedAt @map("updated_at")
+
+  // Relations
+  customer     User                   @relation("CustomerBookings", fields: [customerId], references: [id], onDelete: Cascade)
+  professional Professional?          @relation(fields: [professionalId], references: [id], onDelete: SetNull)
+  category     Category               @relation(fields: [categoryId], references: [id], onDelete: Restrict)
+  ward         Ward                   @relation(fields: [wardId], references: [id], onDelete: Restrict)
+  history      BookingStatusHistory[]
+  reviews      Review[]
+  payments     Payment[]
+
+  @@index([status])
+  @@index([wardId])
+  @@map("bookings")
+}
+
+model BookingStatusHistory {
+  id         String        @id @default(uuid())
+  bookingId  String        @map("booking_id")
+  fromStatus String        @map("from_status")
+  toStatus   String        @map("to_status")
+  changedBy  String        @map("changed_by") // user ID or "SYSTEM"
+  changedAt  DateTime      @default(now()) @map("changed_at")
+
+  // Relations
+  booking Booking @relation(fields: [bookingId], references: [id], onDelete: Cascade)
+
+  @@map("booking_status_history")
+}
+
+model Review {
+  id             String   @id @default(uuid())
+  bookingId      String   @map("booking_id")
+  customerId     String   @map("customer_id")
+  professionalId String   @map("professional_id")
+  rating         Int
+  comment        String?
+  createdAt      DateTime @default(now()) @map("created_at")
+
+  // Relations
+  booking      Booking      @relation(fields: [bookingId], references: [id], onDelete: Cascade)
+  customer     User         @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  professional Professional @relation(fields: [professionalId], references: [id], onDelete: Cascade)
+
+  @@map("reviews")
+}
+
+model Payment {
+  id             String    @id @default(uuid())
+  bookingId      String    @map("booking_id")
+  amount         Float
+  method         String    // "ESEWA", "KHALTI", "CASH", "MOCK"
+  status         String    // "PENDING", "COMPLETED", "FAILED"
+  transactionRef String?   @unique @map("transaction_ref")
+  paidAt         DateTime? @map("paid_at")
+
+  // Relations
+  booking Booking @relation(fields: [bookingId], references: [id], onDelete: Cascade)
+
+  @@map("payments")
+}
+
+model Notification {
+  id        String   @id @default(uuid())
+  userId    String   @map("user_id")
+  type      String   // e.g., "BOOKING_NEW", "BOOKING_STATUS", "VERIFICATION", "SYSTEM"
+  message   String
+  isRead    Boolean  @default(false) @map("is_read")
+  createdAt DateTime @default(now()) @map("created_at")
+
+  // Relations
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("notifications")
+}

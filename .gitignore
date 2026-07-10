@@ -1,0 +1,49 @@
+# Node modules
+node_modules/
+
+# Logs
+logs
+*.log
+npm-debug.log*
+
+# Environment variables
+.env
+.env.*
+.env.local
+
+# Project-specific env files
+/server/.env
+/client/.env
+
+# Database files (Prisma sqlite for local dev)
+/server/prisma/dev.db
+prisma/dev.db
+**/dev.db
+*.sqlite
+*.sqlite3
+*.db
+
+# Uploads and user files
+/server/uploads/
+uploads/
+
+# Build outputs
+dist/
+build/
+
+# Coverage
+coverage/
+
+# OS files
+.DS_Store
+Thumbs.db
+
+# IDE
+.vscode/
+.idea/
+
+# Secret/credential files
+credentials.json
+service-account.json
+*.pem
+*.key
